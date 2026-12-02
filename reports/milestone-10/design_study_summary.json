@@ -1,0 +1,55 @@
+{
+  "constraints": {
+    "t_wall_limit_k": 950.0,
+    "thrust_range_kn": [
+      235.0,
+      250.0
+    ]
+  },
+  "baseline": {
+    "pc_bar": 70.0,
+    "mr": 3.5,
+    "eps": 40.0,
+    "throat_diameter_m": 0.15,
+    "isp_vac_s": 367.1458428963717,
+    "thrust_vac_kn": 243.34127347163164,
+    "peak_q_mw_m2": 53.598364567342855,
+    "peak_t_wall_hot_k": 944.3522857748826,
+    "peak_liner_thermal_vm_mpa": 329.00087071263306
+  },
+  "surrogate_best_pred": {
+    "pc_bar": 46.220027592425474,
+    "mr": 2.996745622678561,
+    "eps": 74.86135295858304,
+    "throat_diameter_m": 0.1821530869346374,
+    "isp_vac_s": 382.5632609952391,
+    "thrust_vac_kn": 237.93367027788906,
+    "peak_q_mw_m2": 39.97064857787604,
+    "peak_t_wall_hot_k": 741.5719426800553,
+    "peak_liner_thermal_vm_mpa": 241.751789996158
+  },
+  "surrogate_best_verified_physics": {
+    "pc_bar": 46.220027592425474,
+    "mr": 2.996745622678561,
+    "eps": 74.86135295858304,
+    "throat_diameter_m": 0.1821530869346374,
+    "isp_vac_s": 382.78629255541404,
+    "thrust_vac_kn": 243.2809976646601,
+    "peak_q_mw_m2": 39.90927293593368,
+    "peak_t_wall_hot_k": 740.7084890220972,
+    "peak_liner_thermal_vm_mpa": 241.6191346271116
+  },
+  "slsqp_optimum_physics": {
+    "pc_bar": 71.67514954912617,
+    "mr": 3.047844233624803,
+    "eps": 75.0,
+    "throat_diameter_m": 0.14833909935053763,
+    "isp_vac_s": 383.4558472901316,
+    "thrust_vac_kn": 250.00000190092982,
+    "peak_q_mw_m2": 53.98208940247031,
+    "peak_t_wall_hot_k": 950.0000113585247,
+    "peak_liner_thermal_vm_mpa": 331.4780423443433
+  },
+  "isp_gain_over_baseline_s": 16.310004393759925,
+  "n_feasible_of_10000": 198
+}

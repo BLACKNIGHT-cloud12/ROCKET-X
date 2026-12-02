@@ -1,0 +1,10 @@
+{
+  "latest_time_s": 0.008,
+  "n_cells": 1500,
+  "t_min_k": 599.96088,
+  "t_max_k": 5000.0,
+  "y_sum_min": 0.9999999878000001,
+  "y_sum_max": 1.0034886512,
+  "max_co2_mass_frac": 0.53112891,
+  "max_h2o_mass_frac": 0.43483057
+}
