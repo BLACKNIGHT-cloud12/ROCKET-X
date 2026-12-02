@@ -153,7 +153,7 @@ def roache_gci(f1_fine: float, f2_med: float, f3_coarse: float, r: float = 2.0) 
 def main() -> None:
     base = Path(__file__).resolve().parent
     profiles = []
-    for d in (base / "coarse", base / "medium", base / "fine"):
+    for d in (base / "coarse", base / "medium", base / "fine", base / "rans_medium"):
         if d.exists():
             try:
                 profiles.append(extract_wall_profile(d))
@@ -173,20 +173,19 @@ def main() -> None:
             for z, a in zip(z0, ar0)
         ]
     )
-    p1d_140 = np.array(
-        [
-            (1.0 + 0.2 * solve_mach_from_area_ratio(float(a), 1.40, supersonic=bool(z > Z_TH_IN)) ** 2) ** (-3.5)
-            for z, a in zip(z0, ar0)
-        ]
-    )
 
     ax1.plot(z0, p1d_135, "k--", lw=1.4, label="1D Isentropic (γ = 1.35)")
     ax1.scatter(JPL_FIG4_Z_IN, JPL_FIG4_P_PT, c="crimson", marker="D", s=34, zorder=5, label="JPL TR 32-654 Exp (Test 351)")
 
-    colors = ["#1f77b4", "#2ca02c", "#111111"]
-    styles = [":", "-.", "-"]
-    for (z, ar, p_pt, m), col, ls in zip(profiles, colors, styles):
-        ax1.plot(z, p_pt, color=col, ls=ls, lw=1.8, label=f"2D Euler ({m.name}: {m.n_cells:,} cells)")
+    style_map = {
+        "coarse": ("#1f77b4", ":", "2D Euler (coarse: 2,900)"),
+        "medium": ("#2ca02c", "-.", "2D Euler (medium: 11,600)"),
+        "fine": ("#111111", "--", "2D Euler (fine)"),
+        "rans_medium": ("#ff7f0e", "-", "2D k-ω SST RANS (medium: 11,600)"),
+    }
+    for z, ar, p_pt, m in profiles:
+        col, ls, label = style_map.get(m.name, ("#333333", "-", m.name))
+        ax1.plot(z, p_pt, color=col, ls=ls, lw=1.9, label=label)
         p1_ref = np.array(
             [
                 (1.0 + 0.2 * solve_mach_from_area_ratio(float(a), 1.40, supersonic=bool(zi > Z_TH_IN)) ** 2) ** (-3.5)
@@ -197,8 +196,8 @@ def main() -> None:
         conv_m = z <= Z_TH_IN
         div_m = z >= Z_TH_IN
         ratio_140 = p_pt / p1_ref
-        ax2.plot(-ar[conv_m], ratio_140[conv_m], color=col, ls=ls, lw=1.8, label=f"2D Euler ({m.name})")
-        ax2.plot(ar[div_m], ratio_140[div_m], color=col, ls=ls, lw=1.8)
+        ax2.plot(-ar[conv_m], ratio_140[conv_m], color=col, ls=ls, lw=1.9, label=label)
+        ax2.plot(ar[div_m], ratio_140[div_m], color=col, ls=ls, lw=1.9)
 
     ax2.axhline(1.0, color="k", ls="--", lw=1.0, label="1D Theory (γ = 1.40)")
     ax2.scatter(-JPL_FIG5_CONV_AR, JPL_FIG5_CONV_RATIO, c="crimson", marker="o", s=34, zorder=5, label="JPL TR 32-654 Fig. 5 (45-15°)")
@@ -230,8 +229,9 @@ def main() -> None:
     fig.savefig(fig_path)
 
     summary = {"cases": [asdict(m) for _, _, _, m in profiles]}
-    if len(profiles) == 3:
-        m_c, m_m, m_f = [p[3] for p in profiles]
+    euler_by_name = {m.name: m for _, _, _, m in profiles if m.name in ("coarse", "medium", "fine")}
+    if len(euler_by_name) == 3:
+        m_c, m_m, m_f = euler_by_name["coarse"], euler_by_name["medium"], euler_by_name["fine"]
         summary["gci_cd"] = roache_gci(m_f.cd, m_m.cd, m_c.cd)
         summary["gci_min_p_p1d"] = roache_gci(m_f.min_p_p1d, m_m.min_p_p1d, m_c.min_p_p1d)
 

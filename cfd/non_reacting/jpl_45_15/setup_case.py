@@ -81,7 +81,13 @@ def jpl_45_15_contour_m() -> dict[str, object]:
     }
 
 
-def write_case(case_dir: Path, scale: int = 1, end_time: float = 0.006, nprocs: int = 6) -> None:
+def write_case(
+    case_dir: Path,
+    scale: int = 1,
+    end_time: float = 0.006,
+    nprocs: int = 6,
+    viscous: bool = False,
+) -> None:
     """Generate full OpenFOAM case files in case_dir with mesh refinement factor `scale`."""
     for sub in ("0", "constant", "system"):
         (case_dir / sub).mkdir(parents=True, exist_ok=True)
@@ -109,6 +115,7 @@ def write_case(case_dir: Path, scale: int = 1, end_time: float = 0.006, nprocs: 
         )
 
     nx0, nx1, nx2, nr = 45 * scale, 25 * scale, 75 * scale, 20 * scale
+    grading = "(1 0.1 1)" if viscous else "(1 1 1)"
     block_mesh = f"""FoamFile
 {{
     version     2.0;
@@ -127,9 +134,9 @@ vertices
 
 blocks
 (
-    hex (0 1 5 4 0 1 9 8) ({nx0} {nr} 1) simpleGrading (1 1 1)
-    hex (1 2 6 5 1 2 10 9) ({nx1} {nr} 1) simpleGrading (1 1 1)
-    hex (2 3 7 6 2 3 11 10) ({nx2} {nr} 1) simpleGrading (1 1 1)
+    hex (0 1 5 4 0 1 9 8) ({nx0} {nr} 1) simpleGrading {grading}
+    hex (1 2 6 5 1 2 10 9) ({nx1} {nr} 1) simpleGrading {grading}
+    hex (2 3 7 6 2 3 11 10) ({nx2} {nr} 1) simpleGrading {grading}
 );
 
 edges
@@ -251,6 +258,9 @@ boundaryField
         encoding="utf-8",
     )
 
+    t_wall_bc = "        type            fixedValue;\n        value           uniform 417.0;" if viscous else "        type            zeroGradient;"
+    u_wall_bc = "        type            noSlip;" if viscous else "        type            slip;"
+
     (case_dir / "0" / "T").write_text(
         f"""FoamFile
 {{
@@ -278,7 +288,7 @@ boundaryField
     }}
     wall
     {{
-        type            zeroGradient;
+{t_wall_bc}
     }}
     wedge1 {{ type wedge; }}
     wedge2 {{ type wedge; }}
@@ -288,42 +298,115 @@ boundaryField
     )
 
     (case_dir / "0" / "U").write_text(
-        """FoamFile
-{
+        f"""FoamFile
+{{
     version     2.0;
     format      ascii;
     class       volVectorField;
     object      U;
-}
+}}
 
 dimensions      [0 1 -1 0 0 0 0];
 internalField   uniform (0 0 0);
 
 boundaryField
-{
+{{
     inlet
-    {
+    {{
         type            pressureInletOutletVelocity;
         value           uniform (30 0 0);
-    }
+    }}
     outlet
-    {
+    {{
         type            inletOutlet;
         inletValue      uniform (0 0 0);
         value           uniform (0 0 0);
-    }
+    }}
     wall
-    {
-        type            slip;
-    }
-    wedge1 { type wedge; }
-    wedge2 { type wedge; }
-}
+    {{
+{u_wall_bc}
+    }}
+    wedge1 {{ type wedge; }}
+    wedge2 {{ type wedge; }}
+}}
 """,
         encoding="utf-8",
     )
 
-    # constant/thermophysicalProperties: inviscid calorically perfect gas (mu=0, gamma=1.35)
+    if viscous:
+        for fname, obj, dims, val, wall_bc, inlet_bc in [
+            (
+                "k",
+                "k",
+                "[0 2 -2 0 0 0 0]",
+                "2.94",
+                "type            kqRWallFunction;\n        value           uniform 2.94;",
+                "type            inletOutlet;\n        inletValue      uniform 2.94;\n        value           uniform 2.94;",
+            ),
+            (
+                "omega",
+                "omega",
+                "[0 0 -1 0 0 0 0]",
+                "352.0",
+                "type            omegaWallFunction;\n        value           uniform 352.0;",
+                "type            inletOutlet;\n        inletValue      uniform 352.0;\n        value           uniform 352.0;",
+            ),
+            (
+                "nut",
+                "nut",
+                "[0 2 -1 0 0 0 0]",
+                "0",
+                "type            nutkWallFunction;\n        value           uniform 0;",
+                "type            calculated;\n        value           uniform 0;",
+            ),
+            (
+                "alphat",
+                "alphat",
+                "[1 -1 -1 0 0 0 0]",
+                "0",
+                "type            compressible::alphatWallFunction;\n        value           uniform 0;",
+                "type            calculated;\n        value           uniform 0;",
+            ),
+        ]:
+            (case_dir / "0" / fname).write_text(
+                f"""FoamFile
+{{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      {obj};
+}}
+
+dimensions      {dims};
+internalField   uniform {val};
+
+boundaryField
+{{
+    inlet
+    {{
+        {inlet_bc}
+    }}
+    outlet
+    {{
+        type            zeroGradient;
+    }}
+    wall
+    {{
+        {wall_bc}
+    }}
+    wedge1 {{ type wedge; }}
+    wedge2 {{ type wedge; }}
+}}
+""",
+                encoding="utf-8",
+            )
+
+    transport_type = "sutherland" if viscous else "const"
+    transport_block = (
+        "        As              1.458e-06;\n        Ts              110.4;\n        Pr              0.7;"
+        if viscous
+        else "        mu              0;\n        Pr              0.7;"
+    )
     (case_dir / "constant" / "thermophysicalProperties").write_text(
         f"""FoamFile
 {{
@@ -337,7 +420,7 @@ thermoType
 {{
     type            hePsiThermo;
     mixture         pureMixture;
-    transport       const;
+    transport       {transport_type};
     thermo          hConst;
     equationOfState perfectGas;
     specie          specie;
@@ -357,25 +440,36 @@ mixture
     }}
     transport
     {{
-        mu              0;
-        Pr              0.7;
+{transport_block}
     }}
 }}
 """,
         encoding="utf-8",
     )
 
-    (case_dir / "constant" / "turbulenceProperties").write_text(
-        """FoamFile
+    turb_text = (
+        """simulationType  RAS;
+
+RAS
 {
+    RASModel        kOmegaSST;
+    turbulence      on;
+    printCoeffs     on;
+}
+"""
+        if viscous
+        else "simulationType  laminar;\n"
+    )
+    (case_dir / "constant" / "turbulenceProperties").write_text(
+        f"""FoamFile
+{{
     version     2.0;
     format      ascii;
     class       dictionary;
     object      turbulenceProperties;
-}
+}}
 
-simulationType  laminar;
-""",
+{turb_text}""",
         encoding="utf-8",
     )
 
@@ -439,84 +533,104 @@ functions
         encoding="utf-8",
     )
 
+    extra_div = (
+        "\n    div(phi,k)      Gauss upwind;\n    div(phi,omega)  Gauss upwind;"
+        if viscous
+        else ""
+    )
+    wall_dist = "\nwallDist\n{\n    method          meshWave;\n}\n" if viscous else ""
+
     (case_dir / "system" / "fvSchemes").write_text(
-        """FoamFile
-{
+        f"""FoamFile
+{{
     version     2.0;
     format      ascii;
     class       dictionary;
     object      fvSchemes;
-}
+}}
 
 fluxScheme          Kurganov;
 
 ddtSchemes
-{
+{{
     default         Euler;
-}
+}}
 
 gradSchemes
-{
+{{
     default         Gauss linear;
-}
+}}
 
 divSchemes
-{
+{{
     default         none;
-    div(tauMC)      Gauss linear;
-}
+    div(tauMC)      Gauss linear;{extra_div}
+}}
 
 laplacianSchemes
-{
+{{
     default         Gauss linear corrected;
-}
+}}
 
 interpolationSchemes
-{
+{{
     default         linear;
     reconstruct(rho) vanLeer;
     reconstruct(U)  vanLeerV;
     reconstruct(T)  vanLeer;
-}
+}}
 
 snGradSchemes
-{
+{{
     default         corrected;
-}
+}}{wall_dist}
 """,
         encoding="utf-8",
     )
 
+    turb_solvers = (
+        """
+    "(k|omega)"
+    {
+        solver          smoothSolver;
+        smoother        GaussSeidel;
+        nSweeps         2;
+        tolerance       1e-8;
+        relTol          0;
+    }"""
+        if viscous
+        else ""
+    )
     (case_dir / "system" / "fvSolution").write_text(
-        """FoamFile
-{
+        f"""FoamFile
+{{
     version     2.0;
     format      ascii;
     class       dictionary;
     object      fvSolution;
-}
+}}
 
 solvers
-{
+{{
     "(rho|rhoU|rhoE)"
-    {
+    {{
         solver          diagonal;
-    }
+    }}
     U
-    {
+    {{
         solver          smoothSolver;
         smoother        GaussSeidel;
         nSweeps         2;
         tolerance       1e-10;
         relTol          0;
-    }
+    }}
     e
-    {
+    {{
         $U;
         tolerance       1e-10;
         relTol          0;
-    }
-}
+    }}{turb_solvers}
+}}
 """,
         encoding="utf-8",
     )
@@ -544,9 +658,17 @@ def main() -> None:
     parser.add_argument("--scale", type=int, default=1, help="Mesh refinement multiplier.")
     parser.add_argument("--end-time", type=float, default=0.006, help="Simulation endTime (s).")
     parser.add_argument("--nprocs", type=int, default=6, help="MPI subdomains for decomposeParDict.")
+    parser.add_argument("--viscous", action="store_true", help="Enable Sutherland viscosity + kOmegaSST RANS.")
     args = parser.parse_args()
-    write_case(args.case_dir, scale=args.scale, end_time=args.end_time, nprocs=args.nprocs)
-    print(f"Generated OpenFOAM case in {args.case_dir} (scale={args.scale}, endTime={args.end_time}s)")
+    write_case(
+        args.case_dir,
+        scale=args.scale,
+        end_time=args.end_time,
+        nprocs=args.nprocs,
+        viscous=args.viscous,
+    )
+    mode = "viscous kOmegaSST" if args.viscous else "inviscid Euler"
+    print(f"Generated {mode} case in {args.case_dir} (scale={args.scale}, endTime={args.end_time}s)")
 
 
 if __name__ == "__main__":
