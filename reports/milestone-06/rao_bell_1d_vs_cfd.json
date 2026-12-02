@@ -20,6 +20,20 @@
       "divergence_efficiency_lambda": 0.9857053980906548,
       "exit_mach_avg": 3.865857714728878,
       "exit_p_avg_bar": 0.19540927405962047
+    },
+    {
+      "name": "medium",
+      "n_cells": 15360,
+      "latest_time": "0.0008",
+      "mdot_in_kg_s": 67.16584396512,
+      "mdot_out_kg_s": 67.18905044427981,
+      "mass_imbalance_pct": 0.03455101252336224,
+      "cd": 0.9941273398689707,
+      "thrust_vac_kn": 240.37859668455,
+      "isp_vac_s": 364.81830100485723,
+      "divergence_efficiency_lambda": 0.9878250132219061,
+      "exit_mach_avg": 3.873409416198125,
+      "exit_p_avg_bar": 0.19471677876920315
     }
   ]
 }

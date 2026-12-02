@@ -1,0 +1,19 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      H2O;
+}
+dimensions      [0 0 0 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    fuelInlet { type fixedValue; value uniform 0; }
+    oxInlet   { type fixedValue; value uniform 0; }
+    inletWall { type zeroGradient; }
+    outlet    { type zeroGradient; }
+    wall      { type zeroGradient; }
+    wedge1    { type wedge; }
+    wedge2    { type wedge; }
+}
