@@ -58,8 +58,8 @@ def jpl_45_15_contour_m() -> dict[str, object]:
     z_in_arc = z_i1 + R_I_IN * np.sin(th_in)
     r_in_arc = (r_in - R_I_IN) + R_I_IN * np.cos(th_in)
 
-    z_cone = np.linspace(z_i2, z_c1, 20, endpoint=False)
-    r_cone = r_i2 - (z_cone - z_i2) * math.tan(BETA_C)
+    z_cone = np.linspace(Z_I2_IN, z_c1, 20, endpoint=False)
+    r_cone = r_i2 - (z_cone - Z_I2_IN) * math.tan(BETA_C)
 
     z_conv = np.concatenate([z_app, z_in_arc, z_cone])[1:]  # exclude endpoints
     r_conv = np.concatenate([r_app, r_in_arc, r_cone])[1:]
@@ -96,15 +96,15 @@ def write_case(case_dir: Path, scale: int = 1, end_time: float = 0.006) -> None:
     # Vertices: indices 0..3 on axis, 4..7 on -z wedge wall, 8..11 on +z wedge wall
     verts = []
     for z in zk:
-        verts.append(f"    ({z:.8f} 0 0)")
+        verts.append(f"    ({z:.14g} 0 0)")
     for z, r in zip(zk, rk):
-        verts.append(f"    ({z:.8f} {r * c_w:.8f} {-r * s_w:.8f})")
+        verts.append(f"    ({z:.14g} {r * c_w:.14g} {-r * s_w:.14g})")
     for z, r in zip(zk, rk):
-        verts.append(f"    ({z:.8f} {r * c_w:.8f} {r * s_w:.8f})")
+        verts.append(f"    ({z:.14g} {r * c_w:.14g} {r * s_w:.14g})")
 
     def polyline_points(z_arr: np.ndarray, r_arr: np.ndarray, sign: float) -> str:
         return "\n".join(
-            f"        ({z:.8f} {r * c_w:.8f} {sign * r * s_w:.8f})"
+            f"        ({z:.14g} {r * c_w:.14g} {sign * r * s_w:.14g})"
             for z, r in zip(z_arr, r_arr)
         )
 
