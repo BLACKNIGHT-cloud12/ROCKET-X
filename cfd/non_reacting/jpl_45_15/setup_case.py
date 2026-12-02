@@ -55,8 +55,8 @@ def jpl_45_15_contour_m() -> dict[str, object]:
     r_app = np.full_like(z_app, r_in)
 
     th_in = np.linspace(0.0, BETA_C, 25, endpoint=False)
-    z_in_arc = z_i1 + R_I_IN * math.sin(th_in)
-    r_in_arc = (r_in - R_I_IN) + R_I_IN * math.cos(th_in)
+    z_in_arc = z_i1 + R_I_IN * np.sin(th_in)
+    r_in_arc = (r_in - R_I_IN) + R_I_IN * np.cos(th_in)
 
     z_cone = np.linspace(z_i2, z_c1, 20, endpoint=False)
     r_cone = r_i2 - (z_cone - z_i2) * math.tan(BETA_C)
