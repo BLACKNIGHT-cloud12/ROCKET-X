@@ -1,0 +1,8 @@
+{
+  "peak_q_mw_m2": 53.598364567342855,
+  "peak_t_wall_hot_k": 944.3522857748826,
+  "peak_t_wall_cold_k": 736.1617120804351,
+  "total_heat_load_mw": 17.74064308425069,
+  "cht_2d_throat_imbalance_pct": 4.072164892078663e-12,
+  "cht_2d_t_hot_k": 935.9630798531807
+}
