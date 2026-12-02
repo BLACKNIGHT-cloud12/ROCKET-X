@@ -81,7 +81,7 @@ def jpl_45_15_contour_m() -> dict[str, object]:
     }
 
 
-def write_case(case_dir: Path, scale: int = 1, end_time: float = 0.006) -> None:
+def write_case(case_dir: Path, scale: int = 1, end_time: float = 0.006, nprocs: int = 6) -> None:
     """Generate full OpenFOAM case files in case_dir with mesh refinement factor `scale`."""
     for sub in ("0", "constant", "system"):
         (case_dir / sub).mkdir(parents=True, exist_ok=True)
@@ -522,13 +522,30 @@ solvers
     )
 
 
+    (case_dir / "system" / "decomposeParDict").write_text(
+        f"""FoamFile
+{{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      decomposeParDict;
+}}
+
+numberOfSubdomains {nprocs};
+method          scotch;
+""",
+        encoding="utf-8",
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Setup OpenFOAM JPL 45-15 nozzle case.")
     parser.add_argument("--case-dir", type=Path, default=Path(__file__).resolve().parent / "coarse")
     parser.add_argument("--scale", type=int, default=1, help="Mesh refinement multiplier.")
     parser.add_argument("--end-time", type=float, default=0.006, help="Simulation endTime (s).")
+    parser.add_argument("--nprocs", type=int, default=6, help="MPI subdomains for decomposeParDict.")
     args = parser.parse_args()
-    write_case(args.case_dir, scale=args.scale, end_time=args.end_time)
+    write_case(args.case_dir, scale=args.scale, end_time=args.end_time, nprocs=args.nprocs)
     print(f"Generated OpenFOAM case in {args.case_dir} (scale={args.scale}, endTime={args.end_time}s)")
 
 
