@@ -1,0 +1,25 @@
+{
+  "model_1d": {
+    "mdot_kg_s": 67.58595981590804,
+    "thrust_vac_kn": 243.34127347163164,
+    "isp_vac_s": 367.1458428963717,
+    "mach_exit": 3.862693394565297,
+    "p_exit_bar": 0.19279153709556118
+  },
+  "cfd_cases": [
+    {
+      "name": "coarse",
+      "n_cells": 3840,
+      "latest_time": "0.002",
+      "mdot_in_kg_s": 67.12816821408,
+      "mdot_out_kg_s": 67.12569638864557,
+      "mass_imbalance_pct": 0.0036822477064437876,
+      "cd": 0.9931899550066885,
+      "thrust_vac_kn": 239.86280683924156,
+      "isp_vac_s": 364.3790771394379,
+      "divergence_efficiency_lambda": 0.9857053980906548,
+      "exit_mach_avg": 3.865857714728878,
+      "exit_p_avg_bar": 0.19540927405962047
+    }
+  ]
+}
