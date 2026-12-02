@@ -33,11 +33,20 @@ wheels/
 .coverage
 htmlcov/
 
-# OpenFOAM generated time directories and processor meshes
-# Note: Keep case setups (0/, constant/, system/), ignore solver output times and processor dirs
+# OpenFOAM generated time directories, meshes, logs, and processor dirs
+# Note: Keep case setups (0/, constant/, system/), ignore generated solver outputs
 processor*
 postProcessing/
 *.foam
+cfd/**/0.*/
+cfd/**/[1-9]*/
+cfd/**/constant/polyMesh/
+cfd/**/log.*
+cfd/**/0/C
+cfd/**/0/Cx
+cfd/**/0/Cy
+cfd/**/0/Cz
+cfd/**/0/rho
 
 # ParaView state and temp files
 *.pvd
