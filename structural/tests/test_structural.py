@@ -49,11 +49,13 @@ def test_thermal_stress_boundary_and_equilibrium_checks():
 def test_coupled_nozzle_structural_profile():
     eng = run_engine_1d(EngineConfig())
     th = compute_bartz_wall_thermal(eng)
-    st = analyze_nozzle_structure(eng, th, p_coolant_pa=9.0e6)
+    st = analyze_nozzle_structure(eng, th)
 
-    # Peak stress occurs near the throat where wall delta-T is maximum
-    assert abs(st.x_m[int(np.argmax(st.max_von_mises_mpa))]) < 0.03
-    assert st.peak_vm_mpa > 200.0
+    # Peak liner thermal stress occurs near the throat (x = 0) where delta-T peaks
+    assert abs(st.x_m[int(np.argmax(st.liner_thermal_vm_mpa))]) < 0.03
+    # Peak jacket pressure stress occurs at chamber inlet where static pressure is highest
+    assert st.x_m[int(np.argmax(st.jacket_pressure_vm_mpa))] < -0.05
+    assert st.min_jacket_safety_factor > 2.0
 
 
 def test_invalid_structural_inputs_raise():

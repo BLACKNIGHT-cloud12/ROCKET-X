@@ -24,16 +24,16 @@ class CylinderStressResult:
 
 @dataclass(frozen=True)
 class NozzleStructuralProfile:
-    """Axial structural load transfer from gas pressure + thermal wall gradient."""
+    """Coupled thermal liner stress + structural jacket pressure stress along nozzle."""
 
     x_m: np.ndarray
     delta_t_wall_k: np.ndarray
-    hoop_pressure_mpa: np.ndarray
-    max_von_mises_mpa: np.ndarray
-    yield_strength_mpa: np.ndarray
-    elastic_safety_factor: np.ndarray
-    peak_vm_mpa: float
-    min_safety_factor: float
+    liner_thermal_vm_mpa: np.ndarray
+    jacket_pressure_vm_mpa: np.ndarray
+    jacket_safety_factor: np.ndarray
+    peak_liner_thermal_vm_mpa: float
+    peak_jacket_pressure_vm_mpa: float
+    min_jacket_safety_factor: float
 
 
 def grcop84_yield_strength_mpa(temp_k: np.ndarray | float) -> np.ndarray | float:
@@ -106,38 +106,53 @@ def solve_thick_cylinder_thermoelastic(
 def analyze_nozzle_structure(
     engine: Engine1DResult,
     thermal: ThermalWallProfile,
-    p_coolant_pa: float = 9.0e6,
+    jacket_thickness_m: float = 0.004,
+    jacket_yield_mpa: float = 1030.0,
 ) -> NozzleStructuralProfile:
-    """Evaluate coupled pressure + thermal stresses along the entire nozzle liner."""
+    """Evaluate dual-wall structure: GRCop-84 liner thermal stress + Inconel jacket pressure stress."""
+    if jacket_thickness_m <= 0.0 or jacket_yield_mpa <= 0.0:
+        raise ValueError("jacket_thickness_m and jacket_yield_mpa must be positive.")
+
     n = len(thermal.x_m)
-    hoop_p = np.empty(n)
-    max_vm = np.empty(n)
+    liner_vm = np.empty(n)
+    jacket_vm = np.empty(n)
 
     for i in range(n):
-        res = solve_thick_cylinder_thermoelastic(
+        # 1. GRCop-84 hot liner thermal stress (zero net pressure differential across supported liner)
+        liner_res = solve_thick_cylinder_thermoelastic(
             r_inner_m=float(thermal.r_inner_m[i]),
             r_outer_m=float(thermal.r_outer_m[i]),
-            p_inner_pa=float(engine.flow.p_pa[i]),
-            p_outer_pa=p_coolant_pa,
+            p_inner_pa=0.0,
+            p_outer_pa=0.0,
             t_inner_k=float(thermal.t_wall_hot_k[i]),
             t_outer_k=float(thermal.t_wall_cold_k[i]),
         )
-        # Mechanical hoop stress at inner surface (for comparison against total thermal+pressure)
-        a, b = float(thermal.r_inner_m[i]), float(thermal.r_outer_m[i])
-        pi, po = float(engine.flow.p_pa[i]), p_coolant_pa
-        hoop_p[i] = ((a * a * pi - b * b * po + b * b * (pi - po)) / (b * b - a * a)) / 1.0e6
-        max_vm[i] = res.max_vm_mpa
+        liner_vm[i] = liner_res.max_vm_mpa
 
-    sy = grcop84_yield_strength_mpa(thermal.t_wall_hot_k)
-    sf = sy / np.maximum(max_vm, 1.0e-6)
+        # 2. Structural closeout jacket carrying internal gas pressure (isothermal at ~300 K)
+        rj_in = float(thermal.r_outer_m[i])
+        rj_out = rj_in + jacket_thickness_m
+        jacket_res = solve_thick_cylinder_thermoelastic(
+            r_inner_m=rj_in,
+            r_outer_m=rj_out,
+            p_inner_pa=float(engine.flow.p_pa[i]),
+            p_outer_pa=0.0,
+            t_inner_k=300.0,
+            t_outer_k=300.0,
+            e_modulus_pa=200.0e9,
+            nu=0.29,
+        )
+        jacket_vm[i] = jacket_res.max_vm_mpa
+
+    sf = jacket_yield_mpa / np.maximum(jacket_vm, 1.0e-6)
 
     return NozzleStructuralProfile(
         x_m=thermal.x_m.copy(),
         delta_t_wall_k=thermal.t_wall_hot_k - thermal.t_wall_cold_k,
-        hoop_pressure_mpa=hoop_p,
-        max_von_mises_mpa=max_vm,
-        yield_strength_mpa=sy,
-        elastic_safety_factor=sf,
-        peak_vm_mpa=float(np.max(max_vm)),
-        min_safety_factor=float(np.min(sf)),
+        liner_thermal_vm_mpa=liner_vm,
+        jacket_pressure_vm_mpa=jacket_vm,
+        jacket_safety_factor=sf,
+        peak_liner_thermal_vm_mpa=float(np.max(liner_vm)),
+        peak_jacket_pressure_vm_mpa=float(np.max(jacket_vm)),
+        min_jacket_safety_factor=float(np.min(sf)),
     )
