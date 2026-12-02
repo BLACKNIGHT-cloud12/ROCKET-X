@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 from pathlib import Path
 
-from reduced_order_models.integrated import EngineConfig, run_engine_1d
-from structural import analyze_nozzle_structure
-from thermal import compute_bartz_wall_thermal
+# Suppress rocketcea's import-time USER_HOME_DIR stdout banner so CLI output stays pure JSON
+with contextlib.redirect_stdout(io.StringIO()):
+    from reduced_order_models.integrated import EngineConfig, run_engine_1d
+    from structural import analyze_nozzle_structure
+    from thermal import compute_bartz_wall_thermal
 
 
 def run_pipeline(config: EngineConfig) -> dict[str, object]:
