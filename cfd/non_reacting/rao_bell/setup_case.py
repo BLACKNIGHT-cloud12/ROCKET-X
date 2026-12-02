@@ -277,11 +277,11 @@ dimensions      [0 1 -1 0 0 0 0];
 internalField   uniform (0 0 0);
 boundaryField
 {
-    inlet {{ type pressureInletOutletVelocity; value uniform (200 0 0); }}
-    outlet {{ type zeroGradient; }}
-    wall {{ type slip; }}
-    wedge1 {{ type wedge; }}
-    wedge2 {{ type wedge; }}
+    inlet { type pressureInletOutletVelocity; value uniform (200 0 0); }
+    outlet { type zeroGradient; }
+    wall { type slip; }
+    wedge1 { type wedge; }
+    wedge2 { type wedge; }
 }
 """,
         encoding="utf-8",
