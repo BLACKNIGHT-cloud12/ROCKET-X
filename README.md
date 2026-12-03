@@ -5,90 +5,54 @@
 ---
 
 ## 1. Overview
-ROCKET-X is an independent computational aerospace engineering and scientific computing platform designed to model and simulate liquid rocket propulsion systems. 
+ROCKET-X is an independent computational aerospace engineering and scientific computing framework that models liquid rocket propulsion across thermochemistry, quasi-1D compressible gas dynamics, 2D axisymmetric CFD, gas-side heat transfer, dual-wall thermo-elastic stress, surrogate modelling, and constrained design optimization.
 
-The framework is structured as an incremental, multi-fidelity workflow:
-$$\text{Thermochemistry (0D)} \longrightarrow \text{Quasi-1D Compressible Gas Dynamics} \longrightarrow \text{2D/3D Compressible CFD} \longrightarrow \text{Thermal & Structural Multiphysics}$$
+$$\text{NASA CEA (0D)} \longrightarrow \text{Chamber (0D/1D)} \longrightarrow \text{Quasi-1D Nozzle / OpenFOAM CFD} \longrightarrow \text{Bartz Thermal / CHT} \longrightarrow \text{Thermo-Elastic Stress} \longrightarrow \text{Surrogate \& Design Opt}$$
 
 > **Verification & Validation Standard:**  
 > ROCKET-X distinguishes strictly between:
-> - **Code Verification:** Mathematical correctness and order of accuracy against analytical solutions.
-> - **Solution Verification:** Iterative convergence, mass/energy conservation, and Grid Convergence Index (GCI).
-> - **Physical Validation:** Direct comparison against authoritative aerospace benchmarks (e.g., NASA/JPL Back & Massier supersonic nozzle experimental data, NASA RP-1311 CEA references).
+> - **Code Verification:** Exact analytical solutions (Vandenkerckhove $c^*$, isentropic $A/A^*$, Rankine–Hugoniot shocks, hollow-cylinder conduction, Lamé/Timoshenko elasticity, `check_grad` backprop).
+> - **Solution Verification:** Mass/energy conservation checks (`< 0.06%` CFD mass imbalance, `4e-12 %` 2D CHT energy balance) and multi-grid convergence (`coarse` $\to$ `medium`).
+> - **Physical Validation:** Direct comparison against NASA/JPL TR 32-654 (`45-15°` conical nozzle wall pressures), NASA/JPL TR 32-415 (heat transfer), NASA/TM-2005-213566 (GRCop-84 properties), and Cantera GRI-Mech 3.0.
+
+See [`reports/FINAL_AUDIT_REPORT.md`](reports/FINAL_AUDIT_REPORT.md) for the complete 12-milestone audit matrix and measured results.
 
 ---
 
-## 2. Framework Architecture
+## 2. Directory Layout
 
-```
-                    ROCKET-X WORKFLOW
-                           │
-             Configuration & Input Layer
-              (Propellants, Pc, MR, Geometry)
-                           │
-         ┌─────────────────┴─────────────────┐
-         ▼                                   ▼
-  Thermochemistry Core             Independent 1D Solver
-   (NASA CEA / Cantera)             (Quasi-1D Euler / Shocks)
-         │                                   │
-         └─────────────────┬─────────────────┘
-                           ▼
-                  Compressible CFD
-             (OpenFOAM rhoCentralFoam)
-                           │
-         ┌─────────────────┴─────────────────┐
-         ▼                                   ▼
-   Non-Reacting Nozzle               Reacting Flow Feasibility
-   (Shock/Expansion GCI)              (Reduced / Tabulated Kinetics)
-                           │
-                           ▼
-                 Gas-Side Heat Transfer
-                  (Bartz & Conjugate HT)
-                           │
-                           ▼
-                 Thermal-Structural FEA
-                  (CalculiX / FEniCS)
-                           │
-                           ▼
-             Surrogate Modelling & Design Opt
-                 (PyTorch on Kaggle GPU)
-```
+- `thermochemistry/`: SI-unit NASA CEA wrapper (`cea_runner.py`), O/F sweeps, and tests.
+- `reduced_order_models/`: 0D/quasi-1D combustion chamber model, $C^1$ Rao parabolic bell geometry, quasi-1D nozzle solver with internal normal-shock capturing, and unified pipeline (`integrated.py`).
+- `cfd/`: OpenFOAM v2606 2D axisymmetric `rhoCentralFoam` cases (`jpl_45_15` Euler & $k\text{-}\omega$ SST RANS, `rao_bell` Euler) and `reacting_study/` (`cantera_kinetics.py` + 2D `reactingFoam` coaxial flame feasibility).
+- `thermal/`: Bartz convective heat transfer + coupled GRCop-84 liner wall model (`heat_transfer.py`) and 2D FVM solid-wall CHT solver (`cht_wall_2d.py`).
+- `structural/`: Axisymmetric Lamé + Timoshenko-Goodier thermo-elastic stress solver (`thermoelastic.py`).
+- `scientific_ml/`: Latin Hypercube multiphysics dataset generator, degree-3 Ridge baseline, and pure-NumPy/SciPy L-BFGS-B MLP surrogate (`train_surrogate.py`).
+- `optimization/`: Surrogate-screened + SLSQP physics-refined constrained engine optimizer (`design_study.py`).
+- `scripts/`: End-to-end CLI runner (`run_engine_pipeline.py`).
+- `reports/`: Milestone figures, JSON summaries, and `FINAL_AUDIT_REPORT.md`.
 
 ---
 
-## 3. Directory Layout
-
-- `thermochemistry/`: Python interfaces and parsers for NASA CEA & Cantera thermochemical calculations.
-- `reduced_order_models/`: Self-implemented 0D chamber balance and quasi-1D compressible nozzle solvers.
-- `cfd/`: OpenFOAM cases (`rhoCentralFoam`, `reactingFoam`), mesh generation scripts, and post-processing tools.
-- `data/`: Versioned experimental benchmark data (JPL nozzle profiles, CEA references).
-- `docs/`: Governing equations, assumption registers, and verification reports.
-- `tests/`: Automated unit and integration tests using `pytest`.
-- `environment/`: Environment specifications and reproducibility manifests.
-
----
-
-## 4. Getting Started
+## 3. Quick Start
 
 ### Prerequisites
 - Linux / WSL2 (Ubuntu 24.04 LTS)
-- Conda environment: `rocketx` (Python 3.12)
-- OpenFOAM v2406
-- ParaView
+- Conda environment: `rocketx` (Python 3.12 with `cantera`, `rocketcea`, `numpy`, `scipy`, `matplotlib`, `pandas`, `pytest`)
+- OpenFOAM v2606 (for CFD cases in `cfd/`)
 
-### Installation
+### Run End-to-End Engine Pipeline (CLI)
 ```bash
 conda activate rocketx
-pip install -r environment/requirements.txt
+PYTHONPATH=. python scripts/run_engine_pipeline.py --ox LOX --fuel CH4 --pc-bar 70 --mr 3.5 --eps 40
 ```
 
-### Running Tests
+### Run Full Verification & Regression Suite (`43` Tests)
 ```bash
-pytest tests/
+PYTHONPATH=. pytest -v
 ```
 
 ---
 
-## 5. Research Identity & Integrity
-- All third-party tools (NASA CEA, OpenFOAM, Cantera) are explicitly identified as external dependencies.
-- No computational prediction is claimed as validated without citing reference experimental uncertainty and numerical convergence evidence.
+## 4. Research Identity & Attribution
+- External solvers (`NASA CEA` via `rocketcea`, `Cantera`, `OpenFOAM v2606`) are integrated without modification and explicitly distinguished from project-developed solvers.
+- Generated OpenFOAM time directories, `polyMesh/`, solver logs, and raw PDFs are excluded from version control via `.gitignore`.
